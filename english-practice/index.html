@@ -55,6 +55,7 @@ details{margin:14px 0}summary{cursor:pointer;color:var(--green);font-weight:650}
 <label for="reply">Your reply</label>
 <textarea id="reply" rows="2" required maxlength="400" aria-describedby="hint voiceNote"></textarea>
 <p id="hint"></p>
+<p id="replyFeedback" class="feedback" role="status" hidden></p>
 <div class="actions"><button class="primary" id="send">Send reply</button><button type="button" id="mic">Use microphone</button></div>
 <small id="voiceNote">Ask a grown-up before using the microphone. Your browser may send speech to its speech service to turn it into text. Use pretend details.</small>
 <p id="voiceStatus" role="status"></p>
@@ -177,6 +178,7 @@ function reset() {
   step = 0;
   retried = false;
   byId('chat').replaceChildren();
+  byId('replyFeedback').hidden = true;
   byId('reply').value = '';
   byId('sceneIntro').textContent = scene().intro;
   prompt();
@@ -192,7 +194,17 @@ byId('replyForm').onsubmit = event => {
   stopMic();
   addTurn('You', reply, true);
   byId('reply').value = '';
-  if (!retried && !current[2].test(reply)) {
+  const recognised = current[2].test(reply);
+  const feedback = byId('replyFeedback');
+  feedback.hidden = false;
+  if (!recognised) {
+    feedback.textContent = 'Here’s one way to answer. ' + current[1];
+  } else if (reply.split(/\s+/).length < 3) {
+    feedback.textContent = 'You answered the question. Now try saying it as a longer phrase. ' + current[1];
+  } else {
+    feedback.textContent = 'Your reply included a word that fits this question. Say the whole reply aloud once more.';
+  }
+  if (!retried && !recognised) {
     retried = true;
     partner(current[3]);
   } else {
