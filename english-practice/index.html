@@ -19,6 +19,16 @@ details{margin:14px 0}summary{cursor:pointer;color:var(--green);font-weight:650}
 #chat{max-height:360px;overflow:auto;padding:8px 4px;display:grid;gap:8px}
 .turn,.feedback{background:var(--pale);padding:10px 14px;border-radius:12px;overflow-wrap:anywhere}
 .you{background:#fff1d5;margin-left:12%}.turn p{margin:2px 0}small{font-size:.86rem}[hidden]{display:none!important}
+
+.story-nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
+#storyText{white-space:pre-line}
+#storyTitle:focus{outline:none}
+#lastReview,#awards{margin-top:18px}
+#lastReview h3,#awards h3{margin:0 0 5px}
+#certificate{max-width:780px;margin:20px auto;padding:40px 24px;text-align:center;border:8px double #175448;background:#fffdf5;color:#19332e}
+#certificate h2{font:clamp(1.7rem,6vw,3rem) Georgia,serif;margin:14px 0}
+#certificateName{font:700 1.6rem Georgia,serif;overflow-wrap:anywhere}
+@media print{body.print-certificate main>*{display:none!important}body.print-certificate #certificate{display:block!important;margin:15mm auto}body.print-certificate #certificate .actions{display:none!important}}
 </style>
 </head>
 <body><main>
@@ -29,19 +39,32 @@ details{margin:14px 0}summary{cursor:pointer;color:var(--green);font-weight:650}
 <button type="button" id="roleTab" aria-pressed="false">Role-play</button>
 </nav>
 <section id="storyPanel" aria-labelledby="storyHeading">
-<small>Level 1 · About 30 seconds</small>
-<h2 id="storyHeading">Mia and the little dog</h2>
-<p>Listen to the story. Then write what happened in two or three sentences.</p>
+<h2 id="storyHeading">Listen and retell</h2>
+<div class="story-nav" id="storyNav" role="group" aria-label="Choose a story level"></div>
+<article id="lastReview" class="feedback" hidden>
+<h3 id="reviewTitle" tabindex="-1"></h3>
+<p id="feedback" role="status"></p>
+<div class="actions"><button type="button" id="latestAward">View certificate</button></div>
+<details id="examplePanel"><summary>See an example retelling</summary><p id="exampleText"></p></details>
+</article>
+<small id="storyDuration"></small>
+<h3 id="storyTitle"></h3>
+<p id="storyPrompt">Listen to the story. Then write what happened in your own words.</p>
 <div class="actions"><button type="button" class="primary" id="playStory">▶ Play story</button><button type="button" id="stopStory">Stop audio</button></div>
 <p id="storyStatus" role="status"></p>
-<details><summary>Read the story</summary><p id="storyText">Mia walks to the park. She sees a small dog under a bench. The dog is wet and cold. Mia asks her dad for help. Dad reads the phone number on the dog’s tag and calls its owner. Soon a woman comes to the park. The dog runs to her, and Mia smiles.</p></details>
+<details id="storyRead"><summary>Read the story</summary><p id="storyText"></p></details>
 <form id="retellForm">
 <label for="retell">What happened in the story?</label>
-<textarea id="retell" rows="4" maxlength="1200" required placeholder="Mia went to…"></textarea>
+<textarea id="retell" rows="5" maxlength="3000" required placeholder="In this story…"></textarea>
 <div class="actions"><button class="primary">Check my retelling</button></div>
+<p id="retellError" role="status"></p>
 </form>
-<div id="feedback" class="feedback" role="status" hidden></div>
-<details><summary>See an example retelling</summary><p>Mia found a wet dog under a bench in the park. Her dad called the owner using the number on the dog’s tag. The owner came to collect the dog.</p></details>
+<aside id="awards" hidden>
+<h3>My certificates</h3>
+<label for="awardName">Name to print (optional)</label>
+<input id="awardName" maxlength="60" autocomplete="off" placeholder="First name or nickname">
+<div class="actions" id="awardButtons"></div>
+</aside>
 </section>
 <section id="rolePanel" aria-labelledby="roleHeading" hidden>
 <h2 id="roleHeading">Let’s talk</h2>
@@ -60,6 +83,18 @@ details{margin:14px 0}summary{cursor:pointer;color:var(--green);font-weight:650}
 <small id="voiceNote">Ask a grown-up before using the microphone. Your browser may send speech to its speech service to turn it into text. Use pretend details.</small>
 <p id="voiceStatus" role="status"></p>
 </form>
+</section>
+<section id="certificate" aria-labelledby="certificateHeading" hidden>
+<p>English Practice · Listen and retell</p>
+<h2 id="certificateHeading" tabindex="-1">Certificate of Achievement</h2>
+<p>Awarded to</p>
+<p id="certificateName"></p>
+<p id="certificateLevel"></p>
+<p id="certificateDate"></p>
+<div class="actions" style="justify-content:center">
+<button type="button" class="primary" id="printAward">Print or save as PDF</button>
+<button type="button" id="closeAward">Close certificate</button>
+</div>
 </section>
 </main>
 <script>
@@ -99,6 +134,7 @@ function stopMic() {
 function showRole(role) {
   stopSpeech();
   stopMic();
+  byId('certificate').hidden = true;
   byId('storyPanel').hidden = role;
   byId('rolePanel').hidden = !role;
   byId('storyTab').setAttribute('aria-pressed', String(!role));
@@ -106,24 +142,255 @@ function showRole(role) {
 }
 byId('storyTab').onclick = () => showRole(false);
 byId('roleTab').onclick = () => showRole(true);
-byId('playStory').onclick = () => speak(byId('storyText').textContent, byId('storyStatus'));
-byId('stopStory').onclick = () => { stopSpeech(); byId('storyStatus').textContent = ''; };
-
-const storyIdeas = [
-  [/\b(dog|puppy)\b/i, 'What animal did Mia find?'],
-  [/\b(park|bench)\b/i, 'Where did Mia find it?'],
-  [/\b(called|phoned|rang|number|tag)\b/i, 'How did Dad help?'],
-  [/\b(owner|woman|lady|collect|collected|reunited|back)\b/i, 'What happened at the end?']
+const stories = [
+  {
+    "duration": "30 seconds",
+    "title": "Mia and the little dog",
+    "text": "Mia walks to the park. She sees a small dog under a bench. The dog is wet and cold. Mia asks her dad for help. Dad reads the phone number on the dog’s tag and calls its owner. Soon a woman comes to the park. The dog runs to her, and Mia smiles.",
+    "ideas": [
+      [
+        "dog|puppy",
+        "What animal did Mia find?"
+      ],
+      [
+        "park|bench",
+        "Where did Mia find it?"
+      ],
+      [
+        "called|phoned|rang|number|tag",
+        "How did Dad help?"
+      ],
+      [
+        "owner|woman|lady|collect|collected|reunited|back",
+        "What happened at the end?"
+      ]
+    ],
+    "example": "Mia found a wet dog under a bench in the park. Her dad called the owner using the number on the dog’s tag. The owner came to collect the dog."
+  },
+  {
+    "duration": "2 minutes",
+    "title": "The last library book",
+    "text": "Asha and her brother Ravi went to the library on Saturday. Ravi wanted a book about the moon. Asha wanted to borrow a book about making kites. On the shelf she found books about paper boats and paper hats. The space where the kite book should have been was empty.\n\n“Someone may be reading it,” said Ravi. They looked around. A boy sat by the window with a pile of books next to him. On top of the pile was the kite book. Asha wanted to grab it, but she remembered that the boy had found it first.\n\n“Are you still using that book?” Asha asked.\n\n“Yes,” he said. “I’m trying to make this little kite, but I can’t see how to fold the corners.” He held up a piece of scrap paper.\n\nAsha looked at the picture. “Let’s turn the paper around,” she said. Ravi held the book open while they tried the fold. This time the corners looked just like the picture.\n\nThe boy grinned. “I only needed to see that one page. Would you like to borrow the book now?”\n\n“Thank you,” said Asha. “Would you like to fly your kite with us tomorrow?”\n\nThe next day they met in the park. Asha brought a big blue kite. The boy brought his little paper one. Neither kite flew very high, but both of them stayed in the air long enough to make the children cheer.",
+    "ideas": [
+      [
+        "kite|kites",
+        "What kind of book was Asha looking for?"
+      ],
+      [
+        "boy|window",
+        "Who had the book?"
+      ],
+      [
+        "fold|folded|corners|paper",
+        "How did Asha help?"
+      ],
+      [
+        "park|flew|flying|fly|cheer",
+        "What did they do together the next day?"
+      ]
+    ],
+    "example": "Asha wanted to borrow a kite book from the library. She helped a boy fold the corners of his paper kite, and then he let her borrow the book. They met in the park the next day and flew their kites together."
+  },
+  {
+    "duration": "5 minutes",
+    "title": "The garden that needed a drink",
+    "text": "On the last Friday of term, Mr Shah took his class out to see their school garden. They had planted beans, lettuce and six small tomato plants. For weeks, the children had taken turns watering them. Now the holiday was about to begin. The gate would be locked for ten days.\n\n“What will happen if nobody waters them?” asked Lily. She put one finger into the soil. The top felt warm and dry.\n\n“We could ask the caretaker to come every morning,” said Sam.\n\n“He’s going away too,” Mr Shah said. “You have until the end of the day to find a plan. I can help you try it.”\n\nSam suggested pouring a whole bucket of water on each plant. “Then they can keep some for later,” he said. The class tried it on an empty bed. Water ran down the side of the bed and made a pool beside the path. By lunchtime, the puddle was still there. It was easy to see where most of the water had gone.\n\nLily remembered how her grandmother watered the herbs on her balcony. She filled a bottle, made a small hole in the lid and pushed the bottle upside down into the soil. Water came out a little at a time.\n\n“Could we do that here?” Lily asked. Mr Shah found two spare bottles. He made a tiny hole in one lid and a larger hole in the other. The class filled both bottles and turned them upside down beside the beans. They drew a line on each bottle to mark where the water started.\n\nAfter lunch, the bottle with the larger hole was nearly empty. The ground below it was muddy. The water in the bottle with the tiny hole had barely moved. Sam touched the soil beside it. “It feels wet here,” he said, “but look at the other end of the bed.”\n\nThe other end was still dry. Lily had hoped one bottle would water all the plants in the row. Now she could see that the water only reached the soil close to the lid.\n\n“We need more bottles,” she said. “And we need to keep the soil cool so it doesn’t dry out so quickly.”\n\nMr Shah brought some dry leaves that had been collected after playtime. The class spread a thin layer over the soil. They left a gap around each stem. Then they put the little bottles beside the plants that needed water most.\n\nSam was pleased until he looked at the weather forecast on the classroom screen. “Three very hot days,” he read. “What if the bottles run out?”\n\nThey had made things better, but nobody knew whether the water would last ten days. A few people lived close to the school. Could one of them help? Lily remembered that the headteacher was coming in on Wednesday to meet a builder. Mr Shah asked the headteacher if she could check the garden that day. She said yes. The children left a watering can by the door and wrote a note about which beds to check.\n\nWhen school opened again, Lily hurried outside before the bell. Two lettuce leaves looked tired, but the beans had climbed higher and a small green tomato hung on one plant. Sam called everyone over to see it.\n\n“We saved the garden!” he said.\n\n“We helped it get through the holiday,” said Lily. “Next time, let’s test our bottles for a whole week before we leave.”\n\nMr Shah asked the class to write down what they had discovered. Sam drew a picture of the muddy path. Lily drew a bottle with a tiny hole above a patch of damp soil. At the bottom they added a sentence together. “Try your idea, look carefully, and change it when you learn something new.”",
+    "ideas": [
+      [
+        "holiday|locked|days|water|dry",
+        "Why were the children worried about the garden?"
+      ],
+      [
+        "bottle|bottles|hole|holes|drip",
+        "What did they try after the bucket plan?"
+      ],
+      [
+        "tiny|smaller|small|larger|muddy|slowly",
+        "What did the two bottles show them?"
+      ],
+      [
+        "headteacher|wednesday|check|tomato",
+        "Who helped during the holiday, and what did the class find when they came back?"
+      ]
+    ],
+    "example": "The children worried their garden would dry out over the holiday. They tried watering slowly with bottles and found that smaller holes let the water out more slowly. The headteacher checked the plants midweek, and when the class returned, a green tomato had grown."
+  },
+  {
+    "duration": "10 minutes",
+    "title": "A show for the whole hall",
+    "text": "The first clue that something was wrong came from the back row. Amira was on the stage in the village hall, reading the first line of her play. Mrs Bell, who ran the hall, was standing beside the far doors. She held one hand behind her ear.\n\nAmira tried again. She spoke as loudly as she could. This time her voice bounced off the walls, and she could hear the last word come back to her. Mrs Bell walked halfway towards the stage. “I heard you were speaking,” she said, “but I didn’t catch what you said.”\n\nTomorrow the village was holding its winter fair. Amira and her friends Jonah and Tess had promised to put on a short play. They had written it together. Jonah would play a baker, Tess would play a customer, and Amira would tell the parts of the story that happened between scenes. They had practised so many times in Jonah’s living room that they thought they were ready.\n\n“Can we use the microphone?” asked Jonah. He pointed to the stand in a corner. Mrs Bell went to the cupboard for the cable. A minute later she came back with a small note. Someone had borrowed the cable for a concert and would return it on Monday. The fair was on Sunday.\n\n“Then we’ll have to shout,” said Jonah.\n\n“We’ve tried that,” Amira said. “The words all ran into each other.”\n\nMrs Bell looked at her watch. “I’ve got to open the kitchen for the cake stall team. You have an hour in here. Have a go at a few different things, and I’ll come back to listen.”\n\nTess walked down the aisle. The hall had eight rows of chairs, with a wide space at the back for people to stand. She sat in the front row. “What if everyone sits close?”\n\n“There are usually more people than that,” Jonah said. “My grandad always sits at the end of the back row because there’s room for his walking frame.”\n\nThey moved a few chairs and tried making two short rows in a wide half circle. Amira stood at floor level. From a seat at one end, Jonah could hear much better. From the other end, Tess could see Amira’s face. But the half circle filled part of the clear path to the door. When Mrs Bell came to check the kitchen, she showed them the line on the floor that had to stay clear.\n\nAmira started to feel cross with the hall. The sound was wrong, the microphone was missing, and even the chairs had to stay in the right place. “Maybe we should just put on the play for the first two rows,” she said.\n\nTess had an idea. “Let’s ask someone who hasn’t read it. We know the story already, so we think it makes sense even when we miss a word.”\n\nThe door opened and Jonah’s grandad came in carrying a tin of biscuits for the fair. He agreed to be their audience for five minutes. He sat in his usual seat while the children did the first scene. In the play, the baker opened his shop and found that a customer had left a little red bag the day before. The customer came back to look for it, and the baker wanted to make sure it was hers.\n\nWhen they stopped, Amira asked, “What did you hear?”\n\n“I saw someone open a shop,” said Grandad. “But when the baker picked something up, he had his back to me. I couldn’t tell what it was or what he said.”\n\nJonah looked down at their red bag. It was so small he could slip it into his pocket. He went to the kitchen and asked if he could borrow a large red shopping bag. He held it up with one hand and turned to face the chairs. “Someone left this red bag in my shop!” he said. This time he spoke a little more slowly.\n\n“I got every word of that,” said Grandad. “And I saw the bag.”\n\nThey tried the next scene. Tess came in and asked whether anyone had found her bag. There was a long line in which she explained that it held three apples for her neighbour, a blue scarf and a library book. Even from the front row, it was hard to hear all three things. Amira found a large piece of cardboard in the cupboard. She drew three apples, a scarf and a book, and Jonah coloured them in while Tess tried a shorter line.\n\n“My bag has three apples, a scarf and a book,” Tess said. Amira held the pictures up one at a time. Tess left a short pause between each item. Grandad repeated all three back to them.\n\nThe children began to enjoy the rehearsal again. They took turns sitting in the back row to see what helped. They found that one person could start speaking before another had quite finished, because each knew when their own line was coming. From the back, the two voices sounded like one jumble. They agreed to count one beat in their heads between turns. It felt slow on the stage, but it sounded natural from the seats.\n\nThere was one problem left. If Amira held up the pictures, who would tell the audience why the customer cared about the apples? That was Amira’s favourite part of the play. In the story, the customer had promised to make apple crumble with a neighbour who had been ill. The apples showed that she remembered her promise.\n\n“Could I say it myself?” asked Tess. “I’m the one who brought the apples.”\n\nAmira felt a little sad to give up the line. Then she watched Tess try it. Tess looked straight out at the audience. “My neighbour and I are making a crumble together,” she said. “She’s been looking forward to it all week.” Jonah nodded in his baker’s hat and handed the bag back. Amira lifted the picture of the apples at exactly the right moment. She could see Grandad smiling before the scene had even finished.\n\nOn Sunday, the kitchen was full of people buying cakes. The hall filled up while the children got ready. Amira looked down the rows and spotted Grandad in his usual place. Next to him sat a little girl holding a paper star from the craft table.\n\nThe children did the play the way they had practised. Jonah faced the audience with the big red bag. Tess paused after naming each thing inside it. Amira showed the pictures high enough for the people at the back to see. When the play finished, the little girl held up her paper star and called, “Now they can make the crumble!”\n\nAmira heard her even over the clapping. A day earlier, she had been so worried about making her own voice louder that she had forgotten to think about what people could see or how much time they needed to follow the story. On the way home, the three friends talked about the next play they might write. Before they chose a story, they agreed on one thing. At the first rehearsal, someone would sit in the very last row.",
+    "ideas": [
+      [
+        "hear|heard|echo|back row|microphone|cable",
+        "What problem did the children discover during rehearsal?"
+      ],
+      [
+        "grandad|grandfather|audience",
+        "Who helped them find out what the audience could hear and see?"
+      ],
+      [
+        "pictures?|cardboard|paused?|slowly|bigger|large|faced",
+        "What did they change to make the play easier to follow?"
+      ],
+      [
+        "crumble|girl|star|clapping",
+        "What showed that the audience had followed the story?"
+      ]
+    ],
+    "example": "People at the back of the village hall struggled to hear the play and the microphone cable was missing. The children asked Grandad to listen and used his feedback to speak more clearly, pause between lines and show larger props and pictures. At the fair, a girl at the back called out about the crumble, showing she had understood the story."
+  }
 ];
+const progressKey = 'english-practice-story-completions-v1';
+let completed = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(progressKey));
+  if (saved && typeof saved === 'object') {
+    stories.forEach((story, index) => {
+      if (typeof saved[index] === 'string' && !Number.isNaN(Date.parse(saved[index]))) {
+        completed[index] = saved[index];
+      }
+    });
+  }
+} catch {
+  // Practice and certificates remain available for this visit.
+}
+let storyIndex = 0;
+let awardOpener;
+const drafts = new Map();
+const levelButtons = [];
+
+function selectStory(index) {
+  drafts.set(storyIndex, byId('retell').value);
+  storyIndex = index;
+  const story = stories[index];
+  stopSpeech();
+  byId('storyStatus').textContent = '';
+  byId('retellError').textContent = '';
+  byId('storyDuration').textContent = 'Level ' + (index + 1) + ' · About ' + story.duration;
+  byId('storyTitle').textContent = story.title;
+  byId('storyText').textContent = story.text;
+  byId('storyRead').open = false;
+  byId('retell').value = drafts.get(index) || '';
+  levelButtons.forEach((button, level) => button.setAttribute('aria-pressed', String(level === index)));
+}
+
+stories.forEach((story, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Level ' + (index + 1) + ' · ' + story.duration;
+  button.onclick = () => {
+    byId('lastReview').hidden = true;
+    selectStory(index);
+  };
+  levelButtons.push(button);
+  byId('storyNav').append(button);
+});
+selectStory(0);
+
+byId('playStory').onclick = () => {
+  stopSpeech();
+  const status = byId('storyStatus');
+  if (!synthesis || !window.SpeechSynthesisUtterance) {
+    status.textContent = 'Audio is unavailable in this browser. Select Read the story to follow along.';
+    return;
+  }
+  const version = speechVersion;
+  const paragraphs = stories[storyIndex].text.split(/\n{2,}/);
+  let paragraph = 0;
+  status.textContent = 'Playing story…';
+  function readParagraph() {
+    if (version !== speechVersion) return;
+    if (paragraph === paragraphs.length) {
+      status.textContent = 'Story finished. Write what you understood when you’re ready.';
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(paragraphs[paragraph++]);
+    utterance.lang = 'en-GB';
+    utterance.rate = 0.82;
+    utterance.onend = readParagraph;
+    utterance.onerror = () => {
+      if (version === speechVersion) status.textContent = 'Audio could not play. Select Read the story to follow along.';
+    };
+    synthesis.speak(utterance);
+  }
+  readParagraph();
+};
+byId('stopStory').onclick = () => {
+  stopSpeech();
+  byId('storyStatus').textContent = 'Audio stopped.';
+};
+
+function showCertificate(index, opener) {
+  awardOpener = opener;
+  stopSpeech();
+  byId('storyStatus').textContent = '';
+  byId('certificateName').textContent = byId('awardName').value.trim() || 'English Practice Learner';
+  byId('certificateLevel').textContent = 'For completing Level ' + (index + 1) + ' · ' + stories[index].title;
+  byId('certificateDate').textContent = new Intl.DateTimeFormat('en-GB', {dateStyle:'long'}).format(new Date(completed[index]));
+  byId('certificate').hidden = false;
+  byId('certificateHeading').focus();
+}
+function renderAwards() {
+  const container = byId('awardButtons');
+  container.replaceChildren();
+  stories.forEach((story, index) => {
+    if (!completed[index]) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'View Level ' + (index + 1) + ' certificate';
+    button.onclick = () => showCertificate(index, button);
+    container.append(button);
+  });
+  byId('awards').hidden = !Object.keys(completed).length;
+}
+byId('closeAward').onclick = () => {
+  byId('certificate').hidden = true;
+  awardOpener?.focus();
+};
+byId('printAward').onclick = () => {
+  document.body.classList.add('print-certificate');
+  try {
+    window.print();
+  } finally {
+    document.body.classList.remove('print-certificate');
+  }
+};
+renderAwards();
+
 byId('retellForm').onsubmit = event => {
   event.preventDefault();
   const answer = byId('retell').value.trim();
-  const missing = storyIdeas.filter(([words]) => !words.test(answer)).map(([, question]) => question);
-  const feedback = byId('feedback');
-  feedback.hidden = false;
-  feedback.textContent = !answer ? 'Write a sentence about what happened first.' :
-    missing.length ? 'Read your retelling again. Can you answer these questions? ' + missing.join(' ') :
-    'You’ve included clues about all four parts of the story. Read your retelling aloud and check that the events are in order.';
+  if ((answer.match(/\p{L}+/gu) || []).length < 3) {
+    byId('retellError').textContent = 'Write a short sentence about what happened first.';
+    return;
+  }
+  const index = storyIndex;
+  const story = stories[index];
+  const missing = story.ideas.filter(([words]) => !new RegExp('\\b(?:' + words + ')\\b', 'i').test(answer))
+    .map(([, question]) => question);
+  completed[index] ??= new Date().toISOString();
+  try {
+    localStorage.setItem(progressKey, JSON.stringify(completed));
+  } catch {
+    // This level can still be completed and printed during the visit.
+  }
+  renderAwards();
+  byId('reviewTitle').textContent = 'Level ' + (index + 1) + ' complete · ' + story.title;
+  byId('feedback').textContent = missing.length
+    ? 'Here are some details to think about. ' + missing.join(' ')
+    : 'You’ve included clues about the main events. Read your retelling aloud and check that they are in order.';
+  byId('latestAward').onclick = () => showCertificate(index, byId('latestAward'));
+  byId('exampleText').textContent = story.example;
+  byId('examplePanel').open = false;
+  byId('lastReview').hidden = false;
+  if (index < stories.length - 1) {
+    selectStory(index + 1);
+  } else {
+    stopSpeech();
+    byId('storyStatus').textContent = 'You’ve reached the last story. You can revisit any level above.';
+    byId('retellError').textContent = '';
+  }
+  byId('reviewTitle').focus();
 };
 
 const scenes = {
