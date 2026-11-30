@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>English Practice | Pankhuri Verma</title>
+<style>
+:root{font:17px/1.55 system-ui,sans-serif;color:#19332e;background:#f5f3e8;--green:#175448;--pale:#e7f2eb}
+*{box-sizing:border-box}body{margin:0}main{max-width:850px;margin:auto;padding:24px 18px 60px}a{color:var(--green);font-weight:650}
+header{margin:24px 0;background:var(--green);color:white;border-radius:24px;padding:clamp(24px,6vw,54px);border-bottom:8px solid #f2bd64}
+h1{font-size:clamp(2.4rem,8vw,4rem);line-height:1;margin:0 0 14px;letter-spacing:-.04em}h2{line-height:1.15;margin-top:0}p{margin:10px 0}
+nav,.actions{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+button,select,textarea{font:inherit}button{padding:9px 15px;border:1px solid var(--green);border-radius:12px;background:#fff;color:var(--green);font-weight:700;cursor:pointer}
+button[aria-pressed=true],button.primary{background:var(--green);color:white}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #a44b00;outline-offset:3px}
+section{background:white;border:1px solid #d8e3d8;border-radius:22px;padding:clamp(18px,5vw,36px)}
+label{display:block;font-weight:700;margin:12px 0 4px}textarea,select{width:100%;border:1px solid #637970;border-radius:10px;padding:10px;color:inherit;background:white}textarea{resize:vertical}
+details{margin:14px 0}summary{cursor:pointer;color:var(--green);font-weight:650}
+#chat{max-height:360px;overflow:auto;padding:8px 4px;display:grid;gap:8px}
+.turn,.feedback{background:var(--pale);padding:10px 14px;border-radius:12px;overflow-wrap:anywhere}
+.you{background:#fff1d5;margin-left:12%}.turn p{margin:2px 0}small{font-size:.86rem}[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<a href="../play.html">← Back to Play</a>
+<header><h1>English Practice</h1><p>Listen to a story, tell it in your own words and practise everyday conversations.</p></header>
+<nav aria-label="Practice activities">
+<button type="button" id="storyTab" aria-pressed="true">Listen &amp; retell</button>
+<button type="button" id="roleTab" aria-pressed="false">Role-play</button>
+</nav>
+<section id="storyPanel" aria-labelledby="storyHeading">
+<small>Level 1 · About 30 seconds</small>
+<h2 id="storyHeading">Mia and the little dog</h2>
+<p>Listen to the story. Then write what happened in two or three sentences.</p>
+<div class="actions"><button type="button" class="primary" id="playStory">▶ Play story</button><button type="button" id="stopStory">Stop audio</button></div>
+<p id="storyStatus" role="status"></p>
+<details><summary>Read the story</summary><p id="storyText">Mia walks to the park. She sees a small dog under a bench. The dog is wet and cold. Mia asks her dad for help. Dad reads the phone number on the dog’s tag and calls its owner. Soon a woman comes to the park. The dog runs to her, and Mia smiles.</p></details>
+<form id="retellForm">
+<label for="retell">What happened in the story?</label>
+<textarea id="retell" rows="4" maxlength="1200" required placeholder="Mia went to…"></textarea>
+<div class="actions"><button class="primary">Check my retelling</button></div>
+</form>
+<div id="feedback" class="feedback" role="status" hidden></div>
+<details><summary>See an example retelling</summary><p>Mia found a wet dog under a bench in the park. Her dad called the owner using the number on the dog’s tag. The owner came to collect the dog.</p></details>
+</section>
+<section id="rolePanel" aria-labelledby="roleHeading" hidden>
+<h2 id="roleHeading">Let’s talk</h2>
+<label for="scene">Choose a role-play</label>
+<select id="scene"><option value="cafe">At a café</option><option value="library">At the library</option><option value="shop">At a shop</option></select>
+<p id="sceneIntro"></p>
+<label><input type="checkbox" id="readAloud"> Read replies aloud</label>
+<div class="actions"><button type="button" id="hear">Hear last reply</button><button type="button" id="restart">Start again</button></div>
+<div id="chat" role="log" aria-label="Role-play conversation" tabindex="0"></div>
+<form id="replyForm">
+<label for="reply">Your reply</label>
+<textarea id="reply" rows="2" required maxlength="400" aria-describedby="hint voiceNote"></textarea>
+<p id="hint"></p>
+<div class="actions"><button class="primary" id="send">Send reply</button><button type="button" id="mic">Use microphone</button></div>
+<small id="voiceNote">Ask a grown-up before using the microphone. Your browser may send speech to its speech service to turn it into text. Use pretend details.</small>
+<p id="voiceStatus" role="status"></p>
+</form>
+</section>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const synthesis = window.speechSynthesis;
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition;
+let speechVersion = 0;
+function stopSpeech() {
+  speechVersion++;
+  synthesis?.cancel();
+}
+function speak(line, status) {
+  stopSpeech();
+  if (!synthesis || !window.SpeechSynthesisUtterance) {
+    status.textContent = 'Audio is unavailable in this browser. You can read the words on screen.';
+    return;
+  }
+  const version = speechVersion;
+  const utterance = new SpeechSynthesisUtterance(line);
+  utterance.lang = 'en-GB';
+  utterance.rate = 0.82;
+  status.textContent = '';
+  utterance.onerror = () => {
+    if (version === speechVersion) status.textContent = 'Audio could not play. You can read the words on screen.';
+  };
+  synthesis.speak(utterance);
+}
+function stopMic() {
+  const active = recognition;
+  recognition = undefined;
+  active?.abort();
+  byId('mic').textContent = 'Use microphone';
+  byId('voiceStatus').textContent = '';
+}
+function showRole(role) {
+  stopSpeech();
+  stopMic();
+  byId('storyPanel').hidden = role;
+  byId('rolePanel').hidden = !role;
+  byId('storyTab').setAttribute('aria-pressed', String(!role));
+  byId('roleTab').setAttribute('aria-pressed', String(role));
+}
+byId('storyTab').onclick = () => showRole(false);
+byId('roleTab').onclick = () => showRole(true);
+byId('playStory').onclick = () => speak(byId('storyText').textContent, byId('storyStatus'));
+byId('stopStory').onclick = () => { stopSpeech(); byId('storyStatus').textContent = ''; };
+
+const storyIdeas = [
+  [/\b(dog|puppy)\b/i, 'What animal did Mia find?'],
+  [/\b(park|bench)\b/i, 'Where did Mia find it?'],
+  [/\b(called|phoned|rang|number|tag)\b/i, 'How did Dad help?'],
+  [/\b(owner|woman|lady|collect|collected|reunited|back)\b/i, 'What happened at the end?']
+];
+byId('retellForm').onsubmit = event => {
+  event.preventDefault();
+  const answer = byId('retell').value.trim();
+  const missing = storyIdeas.filter(([words]) => !words.test(answer)).map(([, question]) => question);
+  const feedback = byId('feedback');
+  feedback.hidden = false;
+  feedback.textContent = !answer ? 'Write a sentence about what happened first.' :
+    missing.length ? 'Read your retelling again. Can you answer these questions? ' + missing.join(' ') :
+    'You’ve included clues about all four parts of the story. Read your retelling aloud and check that the events are in order.';
+};
+
+const scenes = {
+  cafe: { person:'Server', intro:'You’re ordering a snack and a drink.',
+    steps:[
+      ['Hello! What would you like to eat?', 'Try “I’d like a sandwich, please.”', /\b(sandwich|toast|cake|soup|salad|muffin|biscuit|cookie|pizza|chips|pasta|scone|croissant|fruit)\b/i, 'What snack would you like?'],
+      ['Would you like something to drink?', 'Try “Can I have some water, please?”', /\b(water|juice|milk|tea|chocolate|lemonade|nothing|no)\b/i, 'You can ask for a drink or say “No, thank you.”'],
+      ['Would you like to eat here or take it away?', 'Try “I’ll eat here, please.”', /\b(here|away|takeaway|go)\b/i, 'Choose “here” or “to take away”.']
+    ], end:'Thank you for your order. Have a lovely day!' },
+  library: { person:'Librarian', intro:'You’re asking for a book to borrow.',
+    steps:[
+      ['Hello! What sort of book are you looking for?', 'Try “I’d like a book about animals.”', /\b(book|story|stories|animals|dinosaurs|space|adventure|mystery|comics|sport|science)\b/i, 'Tell me what kind of book you’d like.'],
+      ['Would you like a short book or a long book?', 'Try “A short book, please.”', /\b(short|long|either|both)\b/i, 'Choose short or long.'],
+      ['Here’s a book you might enjoy. Would you like to borrow it?', 'Try “Yes, please. I’d like to borrow it.”', /\b(yes|please|borrow|no|sure|love)\b/i, 'You can say “Yes, please” or “No, thank you”.']
+    ], end:'Thanks for visiting the library. See you next time!' },
+  shop: { person:'Shop assistant', intro:'You’re buying a notebook for school.',
+    steps:[
+      ['Hello! How can I help you today?', 'Try “I’m looking for a notebook.”', /\b(notebooks?|pads?|stationery|books?)\b/i, 'Tell me what you’re looking for.'],
+      ['We have blue, red and green notebooks. Which colour would you like?', 'Try “I’d like the blue one, please.”', /\b(blue|red|green|any)\b/i, 'Choose blue, red or green.'],
+      ['It costs two pounds. Would you like a bag?', 'Try “No, thank you. I have a bag.”', /\b(yes|no|bag|please|sure)\b/i, 'You can say “Yes, please” or “No, thank you”.']
+    ], end:'Thank you for shopping with us!' }
+};
+let step = 0;
+let retried = false;
+let lastLine = '';
+const scene = () => scenes[byId('scene').value];
+function addTurn(who, line, isChild = false) {
+  const turn = document.createElement('div');
+  turn.className = isChild ? 'turn you' : 'turn';
+  const name = document.createElement('strong');
+  name.textContent = who;
+  const message = document.createElement('p');
+  message.textContent = line;
+  turn.append(name, message);
+  byId('chat').append(turn);
+  byId('chat').scrollTop = byId('chat').scrollHeight;
+}
+function partner(line) {
+  lastLine = line;
+  addTurn(scene().person, line);
+  if (byId('readAloud').checked) speak(line, byId('voiceStatus'));
+}
+function prompt() {
+  const current = scene().steps[step];
+  byId('hint').textContent = current ? current[1] : 'Well done! Choose another role-play or start again.';
+  for (const id of ['reply', 'send', 'mic']) byId(id).disabled = !current;
+  partner(current ? current[0] : scene().end);
+}
+function reset() {
+  stopSpeech();
+  stopMic();
+  step = 0;
+  retried = false;
+  byId('chat').replaceChildren();
+  byId('reply').value = '';
+  byId('sceneIntro').textContent = scene().intro;
+  prompt();
+}
+byId('scene').onchange = reset;
+byId('restart').onclick = reset;
+byId('hear').onclick = () => { stopMic(); speak(lastLine, byId('voiceStatus')); };
+byId('replyForm').onsubmit = event => {
+  event.preventDefault();
+  const reply = byId('reply').value.trim();
+  const current = scene().steps[step];
+  if (!current || !reply) return;
+  stopMic();
+  addTurn('You', reply, true);
+  byId('reply').value = '';
+  if (!retried && !current[2].test(reply)) {
+    retried = true;
+    partner(current[3]);
+  } else {
+    retried = false;
+    step++;
+    prompt();
+  }
+  (byId('reply').disabled ? byId('restart') : byId('reply')).focus();
+};
+byId('mic').onclick = () => {
+  if (recognition) { recognition.stop(); return; }
+  stopSpeech();
+  const status = byId('voiceStatus');
+  if (!Recognition) {
+    status.textContent = 'This browser cannot turn speech into text. You can type your reply instead.';
+    return;
+  }
+  const active = new Recognition();
+  active.lang = 'en-GB';
+  recognition = active;
+  active.onresult = event => {
+    if (recognition !== active) return;
+    byId('reply').value = event.results[0][0].transcript.slice(0,400);
+    status.textContent = 'Check the words, then select Send reply.';
+    byId('reply').focus();
+  };
+  active.onerror = () => {
+    if (recognition === active) status.textContent = 'The microphone could not capture a reply. Try again or type your answer.';
+  };
+  active.onend = () => {
+    if (recognition !== active) return;
+    recognition = undefined;
+    byId('mic').textContent = 'Use microphone';
+    if (status.textContent === 'Listening…') status.textContent = 'No words were captured. Try again or type your reply.';
+  };
+  try {
+    active.start();
+    status.textContent = 'Listening…';
+    byId('mic').textContent = 'Stop listening';
+  } catch {
+    stopMic();
+    status.textContent = 'The microphone could not start. You can type your reply.';
+  }
+};
+reset();
+</script>
+</body>
+</html>
