@@ -34,6 +34,8 @@ export default {
       if (typeof question !== 'string' || !question.trim() || question.length > 500) {
         return reply({error:'Enter a question of up to 500 characters.'}, 400);
       }
+      const forecast = await todayForecast(question).catch(() => null);
+      if (forecast) return reply(forecast);
       const response = await fetch('https://api.openai.com/v1/responses',{
         method:'POST',
         headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
@@ -55,6 +57,39 @@ export default {
     }
   }
 };
+
+
+async function todayForecast(question) {
+  const match = question.trim().match(/^(?:(?:what(?:'s| is) (?:the )?|how(?:'s| is) (?:the )?|show me (?:the )?))?(?:weather|forecast)\s+(?:in|for)\s+(.+?)\s+today[?.!]*$/i);
+  if (!match) return null;
+  const place = match[1].match(/^([\p{L}\s'-]+?)(?:,?\s+(?:UK|United Kingdom|England))?$/iu);
+  if (!place) return null;
+  const name = place[1].trim();
+  if (!/\b(?:UK|United Kingdom|England)$/i.test(match[1]) && !/^Reading$/i.test(name)) return null;
+  const lookup = new URL('https://geocoding-api.open-meteo.com/v1/search');
+  lookup.search = new URLSearchParams({name,countryCode:'GB',count:'10',language:'en'});
+  const geocoding = await fetch(lookup,{signal:AbortSignal.timeout(3500)});
+  if (!geocoding.ok) return null;
+  const {results} = await geocoding.json();
+  const location = results?.find(item => item.country_code === 'GB' && item.name.toLowerCase() === name.toLowerCase() &&
+    (!/^Reading$/i.test(name) || item.admin1 === 'England'));
+  if (!location || !Number.isFinite(location.latitude) || !Number.isFinite(location.longitude)) return null;
+  const forecast = new URL('https://api.open-meteo.com/v1/forecast');
+  forecast.search = new URLSearchParams({
+    latitude:location.latitude,longitude:location.longitude,timezone:'Europe/London',forecast_days:'1',
+    daily:'temperature_2m_min,temperature_2m_max,precipitation_probability_max'
+  });
+  const response = await fetch(forecast,{signal:AbortSignal.timeout(3500)});
+  if (!response.ok) return null;
+  const {daily} = await response.json();
+  const low = daily?.temperature_2m_min?.[0];
+  const high = daily?.temperature_2m_max?.[0];
+  if (!Number.isFinite(low) || !Number.isFinite(high)) return null;
+  const rain = daily.precipitation_probability_max?.[0];
+  const text = location.name + ', UK today: ' + Math.round(low) + ' to ' + Math.round(high) + ' °C' +
+    (Number.isFinite(rain) ? ', with a peak precipitation chance of ' + rain + '%' : '') + '.';
+  return {text,citations:[{url:forecast.href,title:'Open-Meteo live forecast',end:text.length}]};
+}
 
 export function extractAnswer(result) {
   const unverified = {text:'I could not verify an answer from reliable sources.',citations:[]};
