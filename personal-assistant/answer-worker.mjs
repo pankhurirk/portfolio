@@ -14,7 +14,7 @@ export default {
     const reply = (body, status = 200) => Response.json(body, {status, headers});
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
     if (request.method !== 'POST' || new URL(request.url).pathname !== '/answer') return reply({}, 404);
-    if (!env.OPENAI_API_KEY || !env.GOOGLE_CLIENT_ID || !env.ALLOWED_EMAILS) {
+    if (!env.OPENAI_API_KEY || !env.GOOGLE_CLIENT_ID) {
       return reply({error: 'Web search is currently unavailable.'}, 503);
     }
     try {
@@ -22,17 +22,11 @@ export default {
       if (!token) return reply({error:'Sign in with Google again to search.'}, 401);
       const tokenURL = new URL('https://oauth2.googleapis.com/tokeninfo');
       tokenURL.searchParams.set('access_token', token);
-      const [validation, profile] = await Promise.all([
-        fetch(tokenURL),
-        fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+token}})
-      ]);
-      if (!validation.ok || !profile.ok) return reply({error:'Sign in with Google again to search.'}, 401);
+      const validation = await fetch(tokenURL);
+      if (!validation.ok) return reply({error:'Sign in with Google again to search.'}, 401);
       const info = await validation.json();
-      const user = await profile.json();
-      const allowed = env.ALLOWED_EMAILS.split(',').map(email => email.trim().toLowerCase());
-      if ((info.aud || info.audience) !== env.GOOGLE_CLIENT_ID || user.email_verified !== true ||
-          typeof user.email !== 'string' || !allowed.includes(user.email.toLowerCase())) {
-        return reply({error:'Web search is unavailable for this account.'}, 403);
+      if ((info.aud || info.audience) !== env.GOOGLE_CLIENT_ID.trim()) {
+        return reply({error:'Search could not verify this Personal Assistant sign-in.'}, 403);
       }
       let question;
       try { question = (await request.json()).question; }
