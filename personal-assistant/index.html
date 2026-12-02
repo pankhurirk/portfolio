@@ -8,10 +8,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#20223a;font:16px/1.55 system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #8367db;outline-offset:3px}.shell{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100dvh}aside{background:#20203a;color:#fff;padding:32px 24px}.brand{font-size:20px;font-weight:700;margin-bottom:40px}.brand span{display:inline-grid;place-items:center;background:#bfa9ff;color:#20203a;border-radius:12px;width:38px;height:38px;margin-right:9px}.meta{font-size:14px;color:#d0c9e6}.tasks{list-style:none;margin:0;padding:0}.tasks li{margin:0 0 9px}.tasks button{width:100%;border:1px solid #5b5476;background:#2e2b49;color:#fff;border-radius:10px;text-align:left;padding:10px;overflow-wrap:anywhere}.tasks small{display:block;color:#ded5f4}.tasks button[aria-pressed=true]{text-decoration:line-through}.main{width:min(100%,840px);margin:0 auto;padding:clamp(24px,5vw,72px) clamp(18px,5vw,60px)}.date{color:#6048a0;font-weight:700;font-size:14px}h1{font:500 clamp(38px,6vw,64px)/1.08 Georgia,serif;letter-spacing:-.04em;margin:12px 0}h2{font-size:17px;margin:0 0 12px}.intro{color:#55566d;margin:0 0 28px}.shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}.shortcuts button{border:1px solid #dcd5ed;background:#fff;border-radius:30px;padding:8px 14px;color:#452d77}.panel{border:1px solid #e2ddeb;background:#fff;border-radius:20px;padding:16px;box-shadow:0 10px 35px #28214b0a}.chat{min-height:200px;max-height:400px;overflow:auto;display:flex;align-items:flex-start;flex-direction:column;gap:10px;padding:6px 3px 16px}.message{border-radius:13px;background:#f2eef9;padding:11px 14px;margin:0;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:#493379;color:white}form{display:flex;gap:8px}input{flex:1;min-width:0;border:1px solid #dcd5ed;border-radius:10px;padding:10px 12px}form button{border:0;border-radius:10px;background:#493379;color:white;padding:0 15px}.note{font-size:14px;color:#56566c;margin:12px 0 0}.empty{margin:0}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:700px){.shell{grid-template-columns:1fr}aside{grid-row:2}.brand{margin-bottom:18px}}
 .diary{margin-top:20px}.diary form{flex-wrap:wrap;align-items:end}.diary label{display:grid;gap:4px;font-size:14px}.diary label:first-child{flex:1 1 180px}.diary form button{min-height:46px}.diary ul{padding:0;list-style:none}.diary li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid #eeeaf5;padding:8px 0}.diary li span{flex:1 1 220px;overflow-wrap:anywhere}.diary li button,#cancel-edit{background:white;border:1px solid #dcd5ed;border-radius:8px;padding:5px 10px;color:#452d77}
+[hidden]{display:none!important}#signin,#signout{background:#493379;color:white;border:0;border-radius:10px;padding:10px 14px}
 </style>
 </head>
 <body>
-<div class="shell">
+<main class="main" id="login"><h1>Personal Assistant</h1><p>Sign in with Google to open your workspace and allow read access to your primary calendar.</p><div class="panel"><button id="signin" type="button">Sign in with Google</button><p id="login-status" role="status"></p><details><summary>Google connection setup</summary><label>Google OAuth web client ID <input id="client-id" placeholder="….apps.googleusercontent.com"></label><p class="note">Use a web client authorised for https://www.pankhuriverma.com with Calendar, Sheets and Docs APIs enabled. Your Google account must be permitted by its consent configuration.</p></details></div></main><div class="shell" id="workspace" hidden>
 <aside>
 <div class="brand"><span aria-hidden="true">✦</span>Personal Assistant</div>
 <h2>Your tasks</h2>
@@ -20,7 +21,7 @@
 </aside>
 <main class="main">
 <div class="date" id="date"></div>
-<h1>Hi, Pankhuri.</h1>
+<h1>Your workspace</h1>
 <p class="intro">What would you like to get done today?</p>
 <details class="note"><summary>Assistant rule book</summary><p>Start with the answer, keep it concise, consider your priorities, give practical steps and explain trade-offs when they matter. This version uses guided commands.</p></details>
 <div class="shortcuts" aria-label="Quick actions">
@@ -35,10 +36,17 @@
 <input id="prompt" autocomplete="off" maxlength="500" placeholder="Try “add call the garage tomorrow”" required>
 <button>Send</button>
 </form>
+<fieldset id="file-review" hidden>
+<legend id="file-review-title">Review Google file</legend>
+<p id="file-summary"></p>
+<button id="create-file" type="button">Create file</button>
+<button id="cancel-file" type="button">Cancel</button>
+</fieldset>
+<p id="file-status" role="status"></p>
 </section>
 <section class="panel diary" aria-labelledby="google-heading">
 <h2 id="google-heading">Google Workspace</h2>
-<details><summary>Google connection setup</summary><label>Google OAuth web client ID <input id="client-id" placeholder="….apps.googleusercontent.com"></label><p class="note">Use a web client authorised for https://www.pankhuriverma.com with Calendar and Sheets APIs enabled. Your Google account must be permitted by its consent configuration.</p></details>
+<p id="signed-account"></p><button id="signout" type="button">Sign out</button>
 <p id="google-status" role="status" class="note"></p>
 <button type="button" id="read-google">Load today’s Google Calendar</button>
 <ul id="google-events"></ul>
@@ -50,20 +58,7 @@
 <button>Review calendar entry</button>
 </form>
 </section>
-<section class="panel diary" aria-labelledby="sheet-heading">
-<h2 id="sheet-heading">Create a rota spreadsheet</h2>
-<form id="sheet-form">
-<label>Title<input id="sheet-title" value="Weekly rota" maxlength="100" required></label>
-<label>First date<input id="sheet-start" type="date" required></label>
-<label>Days<input id="sheet-days" type="number" min="1" max="31" value="7" required></label>
-<label>Rows per day<input id="sheet-slots" type="number" min="1" max="20" value="4" required></label>
-<button>Preview rows</button>
-</form>
-<div id="sheet-preview"></div>
-<p id="sheet-status" class="note" role="status"></p>
-<button id="create-sheet" type="button" hidden>Create Google Sheet</button>
-<button id="download-sheet" type="button" hidden>Download CSV</button>
-</section>
+
 <section class="panel diary" aria-labelledby="diary-heading">
 <h2 id="diary-heading">Diary</h2>
 <form id="diary-form">
@@ -81,21 +76,15 @@
 </div>
 <script>
 const byId = id => document.getElementById(id);
-const storageKey = 'personal-assistant-tasks-v1';
+let storageKey;
 const london = {timeZone:'Europe/London'};
 const dayFormat = new Intl.DateTimeFormat('en-GB', {...london, dateStyle:'full'});
 let tasks = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
-  if (Array.isArray(saved)) tasks = saved.filter(item => item && typeof item.title === 'string');
-} catch { /* The session can still run with in-memory tasks. */ }
+
 let emailStep = null;
-const diaryKey = 'personal-assistant-diary-v1';
+let diaryKey;
 let events = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(diaryKey) || '[]');
-  if (Array.isArray(saved)) events = saved;
-} catch { /* The diary can still run in memory. */ }
+
 let editing = null;
 function sortedEvents() {
   return [...events].sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
@@ -230,9 +219,8 @@ function respond(prompt) {
     emailStep = 'recipient';
     return 'Who is the email for? Enter their name, or type “cancel” to exit.';
   }
-  if (/\b(?:create|make|build)\b.*\b(?:sheet|spreadsheet|rota)\b/i.test(prompt)) {
-    return prepareSheetFromChat(prompt);
-  }
+  const file = prepareGoogleFile(prompt);
+  if (file) return file;
   if (/\b(?:create|add|set|schedule)\b.*\b(?:event|appointment|reminder)\b/i.test(prompt) || /^remind me to\b/i.test(prompt)) {
     byId('google-title').value = prompt.replace(/^(?:remind me to|(?:create|add|set|schedule) (?:an? )?(?:event|appointment|reminder)(?: for)?)\s*/i,'').slice(0,150);
     byId('google-title').focus();
@@ -267,7 +255,7 @@ function submit(value) {
 }
 byId('date').textContent = dayFormat.format(new Date());
 renderTasks();
-message('I can show your task list, capture a task, or start an email draft.');
+message('I can show your task list, capture a task, draft an email, or start a Google Doc or spreadsheet.');
 byId('form').addEventListener('submit',event => {
   event.preventDefault();
   submit(byId('prompt').value);
@@ -296,11 +284,16 @@ const scopes = {
 };
 const oauthInput = byId('client-id');
 try { oauthInput.value = localStorage.getItem('pa-google-client-id') || ''; } catch {}
-oauthInput.onchange = () => {
+oauthInput.oninput = () => {
   try { localStorage.setItem('pa-google-client-id',oauthInput.value.trim()); } catch {}
+  readToken = null;
   calendarRead = null;
   byId('google-events').replaceChildren();
 };
+let account;
+let readToken;
+const identityScopes = 'openid profile email';
+const userInfo = 'https://openidconnect.googleapis.com/v1/userinfo';
 function requestGoogle(scope) {
   return new Promise((resolve,reject) => {
     const clientId = oauthInput.value.trim();
@@ -316,14 +309,14 @@ function requestGoogle(scope) {
     }
     const oauth = google.accounts.oauth2;
     oauth.initTokenClient({
-      client_id:clientId,scope,include_granted_scopes:false,
+      client_id:clientId,scope:identityScopes+" "+scope,include_granted_scopes:false,login_hint:account?.email,
       callback:response => {
         if (response.error || !response.access_token || !oauth.hasGrantedAllScopes(response,scope)) {
           reject(new Error('Google authorisation did not grant the requested access.'));
-        } else resolve(response.access_token);
+        } else resolve(response);
       },
       error_callback:() => reject(new Error('Google sign-in was closed or blocked. Try again.'))
-    }).requestAccessToken({prompt:''});
+    }).requestAccessToken({prompt:account ? '' : 'select_account'});
   });
 }
 async function googleRequest(url,token,body) {
@@ -347,6 +340,46 @@ function ukInstant(value) {
   }
   throw new Error('Choose a valid UK date and time.');
 }
+function savedList(key) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || '[]');
+    return Array.isArray(data) ? data : [];
+  } catch { return []; }
+}
+async function authorisedToken(scope) {
+  if (!account) throw new Error('Sign in with Google first.');
+  if (scope === scopes.read && readToken && Date.now() < readToken.expires) return readToken.value;
+  const response = await requestGoogle(scope);
+  const identity = await googleRequest(userInfo,response.access_token);
+  if (identity.sub !== account.sub) throw new Error('Choose the Google account you signed in with.');
+  if (scope === scopes.read) readToken = {value:response.access_token,expires:Date.now()+Number(response.expires_in)*1000};
+  return response.access_token;
+}
+byId('signin').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  byId('login-status').textContent = '';
+  try {
+    const response = await requestGoogle(scopes.read);
+    const identity = await googleRequest(userInfo,response.access_token);
+    if (!identity.sub) throw new Error('Google could not identify the signed-in account.');
+    account = identity;
+    readToken = {value:response.access_token,expires:Date.now()+Number(response.expires_in)*1000};
+    storageKey = 'personal-assistant-tasks-v1:'+identity.sub;
+    diaryKey = 'personal-assistant-diary-v1:'+identity.sub;
+    tasks = savedList(storageKey);
+    events = savedList(diaryKey);
+    renderTasks();
+    renderDiary();
+    byId('signed-account').textContent = 'Signed in as '+(identity.email || identity.name || 'Google user');
+    byId('login').hidden = true;
+    byId('workspace').hidden = false;
+    byId('read-google').click();
+    byId('prompt').focus();
+  } catch (error) { byId('login-status').textContent = error.message; }
+  finally { button.disabled = false; }
+};
+byId('signout').onclick = () => location.reload();
 const calendarUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 let calendarRead = null;
 function googleAgenda(day) {
@@ -363,7 +396,7 @@ byId('read-google').onclick = async event => {
   calendarRead = null;
   list.replaceChildren();
   try {
-    const token = await requestGoogle(scopes.read);
+    const token = await authorisedToken(scopes.read);
     const day = londonDay();
     const query = new URLSearchParams({timeMin:ukInstant(day+'T00:00').toISOString(),timeMax:ukInstant(londonDay(1)+'T00:00').toISOString(),singleEvents:'true',orderBy:'startTime',timeZone:'Europe/London'});
     const entries = [];
@@ -400,7 +433,7 @@ byId('google-event').onsubmit = async event => {
     const minutes = byId('google-reminder').valueAsNumber;
     if (!confirm('Create "'+title+'" on your Google Calendar for '+dayFormat.format(start)+' at '+calendarTime.format(start)+' UK time, lasting '+duration+' minutes, with a notification '+minutes+' minutes before?')) return;
     button.disabled = true;
-    const token = await requestGoogle(scopes.write);
+    const token = await authorisedToken(scopes.write);
     const end = new Date(+start + duration*60000);
     await googleRequest(calendarUrl,token,{
       id:crypto.randomUUID().replaceAll('-',''),
@@ -415,84 +448,92 @@ byId('google-event').onsubmit = async event => {
   } catch (error) { status.textContent = error.message; }
   finally { button.disabled = false; }
 };
-const sheetStart = byId('sheet-start');
-sheetStart.value = londonDay(1);
-let preview = null;
-function makeRows(start,days,slots) {
-  const rows = [['Name','Flat','Date']];
+let pendingFile = null;
+const review = byId('file-review');
+const fileStatus = byId('file-status');
+function makeSheetRows(columns,start,days,slots) {
+  const rows = [columns];
+  if (!days) return rows;
   const base = Date.parse(start+'T12:00:00Z');
+  const monthFormat = new Intl.DateTimeFormat('en-GB',{month:'short',timeZone:'UTC'});
   for (let day=0;day<days;day++) {
-    const date = new Date(base+day*86400000);
+    const date = new Date(base + day*86400000);
     const number = date.getUTCDate();
     const suffix = number >= 11 && number <= 13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[number % 10] || 'th');
-    const month = new Intl.DateTimeFormat('en-GB',{month:'short',timeZone:'UTC'}).format(date);
-    const label = number + suffix + ' ' + month;
-    for (let slot=0;slot<slots;slot++) rows.push(['','',label]);
+    const label = number + suffix + ' ' + monthFormat.format(date);
+    for (let slot=0;slot<slots;slot++) {
+      rows.push(columns.map(column => /^date$/i.test(column) ? label : ''));
+    }
   }
   return rows;
 }
-function showSheetPreview() {
-  const form = byId('sheet-form');
-  if (!form.reportValidity()) return false;
-  const title = byId('sheet-title').value.trim();
-  if (!title) return false;
-  preview = {title,rows:makeRows(sheetStart.value,byId('sheet-days').valueAsNumber,byId('sheet-slots').valueAsNumber)};
-  const rows = preview.rows;
-  byId('sheet-preview').textContent = (rows.length-1)+' rows · Name, Flat, Date · '+rows[1][2]+' to '+rows.at(-1)[2]+'. Name and Flat start blank.';
-  byId('sheet-status').replaceChildren();
-  byId('create-sheet').hidden = byId('download-sheet').hidden = false;
-  return true;
+function prepareGoogleFile(prompt) {
+  const request = prompt.match(/^(?:please\s+)?(?:create|make|build|start|open)\s+(?:me\s+)?(?:a\s+|an\s+)?(?:blank\s+|new\s+)?(?:(?:google|word)\s+)?(spreadsheet|sheets?|rota|docs?|document)\b(?:\s+in\s+google(?:\s+docs)?)?(.*)$/i);
+  if (!request) return '';
+  const isDoc = /^(?:docs?|document)$/i.test(request[1]);
+  const details = request[2];
+  const namedTitle = details.match(/\b(?:called|named|titled)\s+["“]([^"”]+)["”]/i) ||
+    details.match(/\b(?:called|named|titled)\s+(.+?)(?=\s+(?:with|for|from)\b|$)/i);
+  const title = namedTitle?.[1].trim().slice(0,150) || (isDoc ? 'Untitled document' : 'Untitled spreadsheet');
+  let rows = [];
+  if (!isDoc) {
+    const columnText = details.match(/\bcolumns?\s*:?\s*(.+?)(?=\s*,?\s+(?:for|starting|from|and\s+for)\b|[.;]|$)/i)?.[1];
+    const columns = columnText ? columnText.split(/\s*,\s*|\s+and\s+/i).map(part=>part.trim()).filter(Boolean) : [];
+    const days = Number(details.match(/\b(\d+)\s+days?\b/i)?.[1] || 0);
+    const slots = Number(details.match(/\b(\d+)\s+(?:rows?|lines?|slots?)\b/i)?.[1] || 1);
+    const explicit = details.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+    const start = explicit || londonDay(/\btoday\b/i.test(details) ? 0 : 1);
+    if (days && (!Number.isFinite(Date.parse(start+'T12:00:00Z')) || new Date(start+'T12:00:00Z').toISOString().slice(0,10)!==start)) {
+      return 'Use a valid start date in YYYY-MM-DD format.';
+    }
+    if (columns.length > 26 || days > 31 || slots < 1 || slots > 20) return 'Use up to 26 columns, 31 days and 20 rows per day.';
+    if (days && columns.length && !columns.some(column => /^date$/i.test(column))) columns.push('Date');
+    if (!columns.length && days) columns.push('Date');
+    if (columns.length > 26) return 'Use up to 26 columns including Date.';
+    if (columns.length) rows = makeSheetRows(columns,start,days,slots);
+  }
+  pendingFile = {isDoc,title,rows};
+  const type = isDoc ? 'Google Doc' : 'Google Sheet';
+  const detailsLabel = rows.length ? rows[0].join(', ') + (rows.length>1 ? ' · '+(rows.length-1)+' rows' : '') : 'Blank';
+  byId('file-review-title').textContent = 'Review '+type;
+  byId('file-summary').textContent = title+' · '+detailsLabel;
+  byId('create-file').textContent = 'Create '+type;
+  fileStatus.replaceChildren();
+  review.hidden = false;
+  return 'Ready to create '+title+'. '+detailsLabel+'. Review it below.';
 }
-byId('sheet-form').onsubmit = event => {
-  event.preventDefault();
-  showSheetPreview();
+byId('cancel-file').onclick = () => {
+  pendingFile = null;
+  review.hidden = true;
+  byId('prompt').focus();
 };
-byId('sheet-form').oninput = () => {
-  preview = null;
-  byId('sheet-preview').replaceChildren();
-  byId('create-sheet').hidden = byId('download-sheet').hidden = true;
-};
-function prepareSheetFromChat(prompt) {
-  byId('sheet-days').value = prompt.match(/\b(\d+)\s+days?\b/i)?.[1] || 7;
-  byId('sheet-slots').value = prompt.match(/\b(\d+)\s+(?:rows?|lines?|slots?)\b/i)?.[1] || 4;
-  const explicit = prompt.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
-  const named = prompt.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/i);
-  const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
-  sheetStart.value = explicit || (named
-    ? londonDay().slice(0,4)+'-'+String(months.indexOf(named[2].toLowerCase())+1).padStart(2,'0')+'-'+named[1].padStart(2,'0')
-    : londonDay(/\btoday\b/i.test(prompt) ? 0 : 1));
-  return showSheetPreview() ? byId('sheet-preview').textContent+' Select Create Google Sheet when ready.' : 'Check the rota dates and row counts in the spreadsheet form.';
-}
-byId('create-sheet').onclick = async event => {
-  if (!preview) return;
-  const button = event.currentTarget;
-  const status = byId('sheet-status');
-  const {title,rows} = preview;
-  button.disabled = true;
+byId('create-file').onclick = async () => {
+  if (!pendingFile || review.disabled) return;
+  const file = pendingFile;
+  review.disabled = true;
   try {
-    const token = await requestGoogle(scopes.sheets);
-    const result = await googleRequest('https://sheets.googleapis.com/v4/spreadsheets',token,{
-      properties:{title,locale:'en_GB',timeZone:'Europe/London'},
-      sheets:[{properties:{title:'Rota',gridProperties:{columnCount:3,rowCount:rows.length,frozenRowCount:1}},
-        data:[{rowData:rows.map(row => ({values:row.map(stringValue => ({userEnteredValue:{stringValue}}))}))}]}]
-    });
+    const token = await authorisedToken(scopes.sheets);
+    const result = file.isDoc
+      ? await googleRequest('https://docs.googleapis.com/v1/documents',token,{title:file.title})
+      : await googleRequest('https://sheets.googleapis.com/v4/spreadsheets',token,{
+        properties:{title:file.title,locale:'en_GB',timeZone:'Europe/London'},
+        ...(file.rows.length ? {sheets:[{properties:{gridProperties:{frozenRowCount:1,rowCount:Math.max(100,file.rows.length),columnCount:Math.max(10,file.rows[0].length)}},
+          data:[{rowData:file.rows.map(row=>({values:row.map(stringValue=>({userEnteredValue:{stringValue}}))}))}]}]} : {})
+      });
     const link = document.createElement('a');
-    link.href = 'https://docs.google.com/spreadsheets/d/'+encodeURIComponent(result.spreadsheetId)+'/edit';
+    const resource = file.isDoc ? 'document' : 'spreadsheets';
+    link.href = 'https://docs.google.com/'+resource+'/d/'+encodeURIComponent(result.documentId || result.spreadsheetId)+'/edit';
     link.target = '_blank';
     link.rel = 'noopener';
-    link.textContent = 'Open '+title;
-    status.replaceChildren(link);
-  } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
-};
-byId('download-sheet').onclick = () => {
-  if (!preview) return;
-  const url = URL.createObjectURL(new Blob([preview.rows.map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'rota.csv';
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+    link.textContent = 'Open '+file.title;
+    fileStatus.replaceChildren(link);
+    if (pendingFile === file) {
+      pendingFile = null;
+      review.hidden = true;
+      byId('prompt').focus();
+    }
+  } catch (error) { fileStatus.textContent = error.message; }
+  finally { review.disabled = false; }
 };
 </script>
 </body>
