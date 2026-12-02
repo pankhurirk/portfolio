@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personal Assistant</title>
+<meta name="description" content="A personal workspace for planning your day, keeping track of tasks and drafting emails.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#20223a;font:16px/1.55 system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #8367db;outline-offset:3px}.shell{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100dvh}aside{background:#20203a;color:#fff;padding:32px 24px}.brand{font-size:20px;font-weight:700;margin-bottom:40px}.brand span{display:inline-grid;place-items:center;background:#bfa9ff;color:#20203a;border-radius:12px;width:38px;height:38px;margin-right:9px}.meta{font-size:14px;color:#d0c9e6}.tasks{list-style:none;margin:0;padding:0}.tasks li{margin:0 0 9px}.tasks button{width:100%;border:1px solid #5b5476;background:#2e2b49;color:#fff;border-radius:10px;text-align:left;padding:10px;overflow-wrap:anywhere}.tasks small{display:block;color:#ded5f4}.tasks button[aria-pressed=true]{text-decoration:line-through}.main{width:min(100%,840px);margin:0 auto;padding:clamp(24px,5vw,72px) clamp(18px,5vw,60px)}.date{color:#6048a0;font-weight:700;font-size:14px}h1{font:500 clamp(38px,6vw,64px)/1.08 Georgia,serif;letter-spacing:-.04em;margin:12px 0}h2{font-size:17px;margin:0 0 12px}.intro{color:#55566d;margin:0 0 28px}.shortcuts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}.shortcuts button{border:1px solid #dcd5ed;background:#fff;border-radius:30px;padding:8px 14px;color:#452d77}.panel{border:1px solid #e2ddeb;background:#fff;border-radius:20px;padding:16px;box-shadow:0 10px 35px #28214b0a}.chat{min-height:200px;max-height:400px;overflow:auto;display:flex;align-items:flex-start;flex-direction:column;gap:10px;padding:6px 3px 16px}.message{border-radius:13px;background:#f2eef9;padding:11px 14px;margin:0;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}.user{align-self:flex-end;background:#493379;color:white}form{display:flex;gap:8px}input{flex:1;min-width:0;border:1px solid #dcd5ed;border-radius:10px;padding:10px 12px}form button{border:0;border-radius:10px;background:#493379;color:white;padding:0 15px}.note{font-size:14px;color:#56566c;margin:12px 0 0}.empty{margin:0}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:700px){.shell{grid-template-columns:1fr}aside{grid-row:2}.brand{margin-bottom:18px}}
+.diary{margin-top:20px}.diary form{flex-wrap:wrap;align-items:end}.diary label{display:grid;gap:4px;font-size:14px}.diary label:first-child{flex:1 1 180px}.diary form button{min-height:46px}.diary ul{padding:0;list-style:none}.diary li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border-bottom:1px solid #eeeaf5;padding:8px 0}.diary li span{flex:1 1 220px;overflow-wrap:anywhere}.diary li button,#cancel-edit{background:white;border:1px solid #dcd5ed;border-radius:8px;padding:5px 10px;color:#452d77}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside>
+<div class="brand"><span aria-hidden="true">✦</span>Personal Assistant</div>
+<h2>Your tasks</h2>
+<p class="meta empty" id="empty">Tasks you add in chat will appear here.</p>
+<ul class="tasks" id="tasks"></ul>
+</aside>
+<main class="main">
+<div class="date" id="date"></div>
+<h1>Hi, Pankhuri.</h1>
+<p class="intro">What would you like to get done today?</p>
+<details class="note"><summary>Assistant rule book</summary><p>Start with the answer, keep it concise, consider your priorities, give practical steps and explain trade-offs when they matter. This version uses guided commands.</p></details>
+<div class="shortcuts" aria-label="Quick actions">
+<button type="button" data-action="agenda">Show my agenda</button>
+<button type="button" data-action="add ">Add a task</button>
+<button type="button" data-action="draft email">Draft an email</button>
+</div>
+<section class="panel" aria-label="Assistant chat">
+<div class="chat" id="chat" role="log" aria-label="Chat messages"></div>
+<form id="form">
+<label class="sr" for="prompt">Your message</label>
+<input id="prompt" autocomplete="off" maxlength="500" placeholder="Try “add call the garage tomorrow”" required>
+<button>Send</button>
+</form>
+</section>
+<section class="panel diary" aria-labelledby="google-heading">
+<h2 id="google-heading">Google Workspace</h2>
+<details><summary>Google connection setup</summary><label>Google OAuth web client ID <input id="client-id" placeholder="….apps.googleusercontent.com"></label><p class="note">Use a web client authorised for https://www.pankhuriverma.com with Calendar and Sheets APIs enabled. Your Google account must be permitted by its consent configuration.</p></details>
+<p id="google-status" role="status" class="note"></p>
+<button type="button" id="read-google">Load today’s Google Calendar</button>
+<ul id="google-events"></ul>
+<form id="google-event">
+<label>Event or reminder title<input id="google-title" required maxlength="150"></label>
+<label>Starts (UK)<input id="google-start" type="datetime-local" required></label>
+<label>Duration (minutes)<input id="google-duration" type="number" min="5" max="1440" value="30" required></label>
+<label>Notify before (minutes)<input id="google-reminder" type="number" min="0" max="40320" value="10" required></label>
+<button>Review calendar entry</button>
+</form>
+</section>
+<section class="panel diary" aria-labelledby="sheet-heading">
+<h2 id="sheet-heading">Create a rota spreadsheet</h2>
+<form id="sheet-form">
+<label>Title<input id="sheet-title" value="Weekly rota" maxlength="100" required></label>
+<label>First date<input id="sheet-start" type="date" required></label>
+<label>Days<input id="sheet-days" type="number" min="1" max="31" value="7" required></label>
+<label>Rows per day<input id="sheet-slots" type="number" min="1" max="20" value="4" required></label>
+<button>Preview rows</button>
+</form>
+<div id="sheet-preview"></div>
+<p id="sheet-status" class="note" role="status"></p>
+<button id="create-sheet" type="button" hidden>Create Google Sheet</button>
+<button id="download-sheet" type="button" hidden>Download CSV</button>
+</section>
+<section class="panel diary" aria-labelledby="diary-heading">
+<h2 id="diary-heading">Diary</h2>
+<form id="diary-form">
+<label>Appointment<input id="event-title" maxlength="150" required></label>
+<label>Date<input id="event-date" type="date" required></label>
+<label>UK time<input id="event-time" type="time" required></label>
+<button id="event-save">Add appointment</button>
+<button type="button" id="cancel-edit" hidden>Cancel</button>
+</form>
+<p class="note" id="diary-status" role="status"></p>
+<ul id="events"></ul>
+</section>
+<p class="note" id="mode">Prototype · Tasks and diary appointments stay in this browser. Email drafts use templates.</p>
+</main>
+</div>
+<script>
+const byId = id => document.getElementById(id);
+const storageKey = 'personal-assistant-tasks-v1';
+const london = {timeZone:'Europe/London'};
+const dayFormat = new Intl.DateTimeFormat('en-GB', {...london, dateStyle:'full'});
+let tasks = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  if (Array.isArray(saved)) tasks = saved.filter(item => item && typeof item.title === 'string');
+} catch { /* The session can still run with in-memory tasks. */ }
+let emailStep = null;
+const diaryKey = 'personal-assistant-diary-v1';
+let events = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(diaryKey) || '[]');
+  if (Array.isArray(saved)) events = saved;
+} catch { /* The diary can still run in memory. */ }
+let editing = null;
+function sortedEvents() {
+  return [...events].sort((a,b) => (a.date + a.time).localeCompare(b.date + b.time));
+}
+function eventLabel(event) { return event.time + ' · ' + event.title; }
+function resetDiaryForm() {
+  editing = null;
+  byId('diary-form').reset();
+  byId('event-date').value = londonDay();
+  byId('event-save').textContent = 'Add appointment';
+  byId('cancel-edit').hidden = true;
+}
+function saveDiary(status) {
+  try { localStorage.setItem(diaryKey,JSON.stringify(events)); }
+  catch { status += ' Browser storage is unavailable. Changes are kept for this session.'; }
+  byId('diary-status').textContent = status;
+  renderDiary();
+}
+function renderDiary() {
+  const list = byId('events');
+  list.replaceChildren();
+  for (const event of sortedEvents()) {
+    const row = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = formatDay(event.date) + ' · ' + eventLabel(event);
+    const edit = document.createElement('button');
+    edit.textContent = 'Edit';
+    edit.setAttribute('aria-label','Edit ' + event.title);
+    edit.onclick = () => {
+      editing = event;
+      byId('event-title').value = event.title;
+      byId('event-date').value = event.date;
+      byId('event-time').value = event.time;
+      byId('event-save').textContent = 'Save changes';
+      byId('cancel-edit').hidden = false;
+      byId('event-title').focus();
+    };
+    const remove = document.createElement('button');
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label','Remove ' + event.title);
+    remove.onclick = () => {
+      events = events.filter(item => item !== event);
+      if (editing === event) resetDiaryForm();
+      saveDiary('Removed ' + event.title + '.');
+      byId('event-title').focus();
+    };
+    row.append(name,edit,remove);
+    list.append(row);
+  }
+}
+byId('diary-form').addEventListener('submit',event => {
+  event.preventDefault();
+  const title = byId('event-title').value.trim();
+  if (!title) {
+    byId('diary-status').textContent = 'Enter an appointment name.';
+    return;
+  }
+  const appointment = {title,date:byId('event-date').value,time:byId('event-time').value};
+  const status = editing ? 'Updated ' : 'Added ';
+  if (editing) Object.assign(editing,appointment);
+  else events.push(appointment);
+  resetDiaryForm();
+  saveDiary(status + title + '.');
+});
+byId('cancel-edit').onclick = () => {
+  resetDiaryForm();
+  byId('event-title').focus();
+};
+resetDiaryForm();
+renderDiary();
+function londonDay(offset = 0) {
+  const fields = new Intl.DateTimeFormat('en-GB', {...london, year:'numeric', month:'numeric', day:'numeric'}).formatToParts();
+  const part = type => Number(fields.find(field => field.type === type).value);
+  return new Date(Date.UTC(part('year'),part('month')-1,part('day')+offset,12)).toISOString().slice(0,10);
+}
+function formatDay(date) { return dayFormat.format(new Date(date + 'T12:00:00Z')); }
+function message(value, role) {
+  const item = document.createElement('p');
+  item.className = role === 'user' ? 'message user' : 'message';
+  item.textContent = value;
+  byId('chat').append(item);
+  byId('chat').scrollTop = byId('chat').scrollHeight;
+}
+function saveTasks() {
+  try { localStorage.setItem(storageKey,JSON.stringify(tasks)); }
+  catch { byId('mode').textContent = 'Browser storage is unavailable. Tasks are kept for this session.'; }
+  renderTasks();
+}
+function renderTasks() {
+  const list = byId('tasks');
+  list.replaceChildren();
+  byId('empty').hidden = tasks.length > 0;
+  tasks.forEach((task,index) => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = task.title;
+    button.setAttribute('aria-pressed',String(task.done));
+    if (task.date) {
+      const date = document.createElement('small');
+      date.textContent = formatDay(task.date);
+      button.append(date);
+    }
+    button.onclick = () => {
+      task.done = !task.done;
+      saveTasks();
+      list.children[index].firstElementChild.focus();
+    };
+    row.append(button);
+    list.append(row);
+  });
+}
+function respond(prompt) {
+  if (/^cancel$/i.test(prompt) && emailStep) {
+    emailStep = null;
+    return 'Email draft cancelled.';
+  }
+  if (emailStep === 'recipient') {
+    emailStep = {recipient:prompt};
+    return 'What is the email about? Enter a short subject.';
+  }
+  if (emailStep && !emailStep.subject) {
+    emailStep.subject = prompt;
+    return 'Enter the main message you want to include.';
+  }
+  if (emailStep) {
+    const {recipient,subject} = emailStep;
+    emailStep = null;
+    return 'Subject: ' + subject + '\n\nHi ' + recipient + ',\n\n' + prompt + '\n\nBest regards,\nPankhuri';
+  }
+  if (/^(draft|write)( an?)? email$/i.test(prompt)) {
+    emailStep = 'recipient';
+    return 'Who is the email for? Enter their name, or type “cancel” to exit.';
+  }
+  if (/\b(?:create|make|build)\b.*\b(?:sheet|spreadsheet|rota)\b/i.test(prompt)) {
+    return prepareSheetFromChat(prompt);
+  }
+  if (/\b(?:create|add|set|schedule)\b.*\b(?:event|appointment|reminder)\b/i.test(prompt) || /^remind me to\b/i.test(prompt)) {
+    byId('google-title').value = prompt.replace(/^(?:remind me to|(?:create|add|set|schedule) (?:an? )?(?:event|appointment|reminder)(?: for)?)\s*/i,'').slice(0,150);
+    byId('google-title').focus();
+    return 'Set the start time and notification lead time in Google Workspace, then select Review calendar entry.';
+  }
+  const task = prompt.match(/^(?:add(?: (?:a )?task)?|remind me to)\s+(.+)$/i);
+  if (task) {
+    const due = task[1].match(/^(.+?)\s+(today|tomorrow)$/i);
+    const title = due ? due[1] : task[1];
+    const date = due ? londonDay(due[2].toLowerCase() === 'tomorrow' ? 1 : 0) : null;
+    tasks.push({title,date,done:false});
+    saveTasks();
+    return 'Added “' + title + '”' + (date ? ' for ' + formatDay(date) : '') + ' to your tasks.';
+  }
+  if (/\b(agenda|tasks|plan my day)\b/i.test(prompt)) {
+    const open = tasks.filter(task => !task.done).sort((a,b) => (a.date || '9999').localeCompare(b.date || '9999'));
+    const day = londonDay(/\btomorrow\b/i.test(prompt) ? 1 : 0);
+    const appointments = sortedEvents().filter(event => event.date === day);
+    const summary = formatDay(day) + '\n' + (appointments.length
+      ? appointments.map(event => '• ' + eventLabel(event)).join('\n')
+      : 'No diary appointments.');
+    const taskSummary = open.length ? 'Your open tasks\n\n' + open.map(task => '• ' + task.title + (task.date ? ' · ' + formatDay(task.date) : '')).join('\n') : 'You have no open tasks. Try “add call the garage tomorrow”.';
+    return /\bagenda\b|plan my day/i.test(prompt) ? summary + googleAgenda(day) + '\n\n' + taskSummary : taskSummary;
+  }
+  return 'Try “show my agenda”, “add” followed by a task, or “draft email”.';
+}
+function submit(value) {
+  const prompt = value.trim();
+  if (!prompt) return;
+  message(prompt,'user');
+  message(respond(prompt));
+}
+byId('date').textContent = dayFormat.format(new Date());
+renderTasks();
+message('I can show your task list, capture a task, or start an email draft.');
+byId('form').addEventListener('submit',event => {
+  event.preventDefault();
+  submit(byId('prompt').value);
+  byId('prompt').value = '';
+  byId('prompt').focus();
+});
+document.querySelectorAll('[data-action]').forEach(button => {
+  button.onclick = () => {
+    if (emailStep) {
+      message('Finish your email draft or type “cancel” before starting another action.');
+    } else if (button.dataset.action === 'add ') {
+      byId('prompt').value = 'add ';
+    } else {
+      submit(button.dataset.action);
+    }
+    byId('prompt').focus();
+  };
+});
+</script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const scopes = {
+  read:'https://www.googleapis.com/auth/calendar.events.readonly',
+  write:'https://www.googleapis.com/auth/calendar.events',
+  sheets:'https://www.googleapis.com/auth/drive.file'
+};
+const oauthInput = byId('client-id');
+try { oauthInput.value = localStorage.getItem('pa-google-client-id') || ''; } catch {}
+oauthInput.onchange = () => {
+  try { localStorage.setItem('pa-google-client-id',oauthInput.value.trim()); } catch {}
+  calendarRead = null;
+  byId('google-events').replaceChildren();
+};
+function requestGoogle(scope) {
+  return new Promise((resolve,reject) => {
+    const clientId = oauthInput.value.trim();
+    if (!clientId.endsWith('.apps.googleusercontent.com')) {
+      oauthInput.closest('details').open = true;
+      oauthInput.focus();
+      reject(new Error('Enter your Google OAuth web client ID in connection setup.'));
+      return;
+    }
+    if (!window.google?.accounts?.oauth2) {
+      reject(new Error('Google sign-in could not load. Reload the page and try again.'));
+      return;
+    }
+    const oauth = google.accounts.oauth2;
+    oauth.initTokenClient({
+      client_id:clientId,scope,include_granted_scopes:false,
+      callback:response => {
+        if (response.error || !response.access_token || !oauth.hasGrantedAllScopes(response,scope)) {
+          reject(new Error('Google authorisation did not grant the requested access.'));
+        } else resolve(response.access_token);
+      },
+      error_callback:() => reject(new Error('Google sign-in was closed or blocked. Try again.'))
+    }).requestAccessToken({prompt:''});
+  });
+}
+async function googleRequest(url,token,body) {
+  const response = await fetch(url,{
+    method:body ? 'POST' : 'GET',
+    headers:{Authorization:'Bearer ' + token,...(body ? {'Content-Type':'application/json'} : {})},
+    body:body ? JSON.stringify(body) : undefined
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error?.message || 'Google could not complete the request.');
+  return payload;
+}
+function ukInstant(value) {
+  const base = Date.parse(value + ':00Z');
+  const wall = new Intl.DateTimeFormat('en-GB',{...london,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  for (const offset of [0,60]) {
+    const when = new Date(base - offset * 60000);
+    if (Number.isNaN(+when)) break;
+    const parts = Object.fromEntries(wall.formatToParts(when).map(part => [part.type,part.value]));
+    if (parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute === value) return when;
+  }
+  throw new Error('Choose a valid UK date and time.');
+}
+const calendarUrl = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+let calendarRead = null;
+function googleAgenda(day) {
+  if (calendarRead?.day !== day) return '';
+  return '\n\nGoogle Calendar\n' + (calendarRead.entries.length ? calendarRead.entries.join('\n') : 'No Google Calendar events.');
+}
+const calendarTime = new Intl.DateTimeFormat('en-GB',{...london,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+byId('read-google').onclick = async event => {
+  const button = event.currentTarget;
+  const status = byId('google-status');
+  const list = byId('google-events');
+  button.disabled = true;
+  status.textContent = 'Loading Google Calendar…';
+  calendarRead = null;
+  list.replaceChildren();
+  try {
+    const token = await requestGoogle(scopes.read);
+    const day = londonDay();
+    const query = new URLSearchParams({timeMin:ukInstant(day+'T00:00').toISOString(),timeMax:ukInstant(londonDay(1)+'T00:00').toISOString(),singleEvents:'true',orderBy:'startTime',timeZone:'Europe/London'});
+    const entries = [];
+    let pageToken;
+    do {
+      if (pageToken) query.set('pageToken',pageToken);
+      const result = await googleRequest(calendarUrl+'?'+query,token);
+      for (const item of result.items || []) {
+        const start = item.start?.dateTime;
+        const label = start ? calendarTime.format(new Date(start)) : 'All day';
+        entries.push(label + ' · ' + (item.summary || 'Untitled event'));
+      }
+      pageToken = result.nextPageToken;
+    } while (pageToken);
+    calendarRead = {day,entries};
+    for (const entry of entries) {
+      const row = document.createElement('li');
+      row.textContent = entry;
+      list.append(row);
+    }
+    status.textContent = entries.length ? 'Google Calendar · '+formatDay(day) : 'No Google Calendar events today.';
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+byId('google-event').onsubmit = async event => {
+  event.preventDefault();
+  const button = event.submitter;
+  const status = byId('google-status');
+  try {
+    const title = byId('google-title').value.trim();
+    if (!title) throw new Error('Enter an event or reminder title.');
+    const start = ukInstant(byId('google-start').value);
+    const duration = byId('google-duration').valueAsNumber;
+    const minutes = byId('google-reminder').valueAsNumber;
+    if (!confirm('Create "'+title+'" on your Google Calendar for '+dayFormat.format(start)+' at '+calendarTime.format(start)+' UK time, lasting '+duration+' minutes, with a notification '+minutes+' minutes before?')) return;
+    button.disabled = true;
+    const token = await requestGoogle(scopes.write);
+    const end = new Date(+start + duration*60000);
+    await googleRequest(calendarUrl,token,{
+      id:crypto.randomUUID().replaceAll('-',''),
+      summary:title,start:{dateTime:start.toISOString(),timeZone:'Europe/London'},
+      end:{dateTime:end.toISOString(),timeZone:'Europe/London'},
+      reminders:{useDefault:false,overrides:[{method:'popup',minutes}]}
+    });
+    calendarRead = null;
+    byId('google-events').replaceChildren();
+    status.textContent = 'Created '+title+' in Google Calendar.';
+    event.target.reset();
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+const sheetStart = byId('sheet-start');
+sheetStart.value = londonDay(1);
+let preview = null;
+function makeRows(start,days,slots) {
+  const rows = [['Name','Flat','Date']];
+  const base = Date.parse(start+'T12:00:00Z');
+  for (let day=0;day<days;day++) {
+    const date = new Date(base+day*86400000);
+    const number = date.getUTCDate();
+    const suffix = number >= 11 && number <= 13 ? 'th' : ({1:'st',2:'nd',3:'rd'}[number % 10] || 'th');
+    const month = new Intl.DateTimeFormat('en-GB',{month:'short',timeZone:'UTC'}).format(date);
+    const label = number + suffix + ' ' + month;
+    for (let slot=0;slot<slots;slot++) rows.push(['','',label]);
+  }
+  return rows;
+}
+function showSheetPreview() {
+  const form = byId('sheet-form');
+  if (!form.reportValidity()) return false;
+  const title = byId('sheet-title').value.trim();
+  if (!title) return false;
+  preview = {title,rows:makeRows(sheetStart.value,byId('sheet-days').valueAsNumber,byId('sheet-slots').valueAsNumber)};
+  const rows = preview.rows;
+  byId('sheet-preview').textContent = (rows.length-1)+' rows · Name, Flat, Date · '+rows[1][2]+' to '+rows.at(-1)[2]+'. Name and Flat start blank.';
+  byId('sheet-status').replaceChildren();
+  byId('create-sheet').hidden = byId('download-sheet').hidden = false;
+  return true;
+}
+byId('sheet-form').onsubmit = event => {
+  event.preventDefault();
+  showSheetPreview();
+};
+byId('sheet-form').oninput = () => {
+  preview = null;
+  byId('sheet-preview').replaceChildren();
+  byId('create-sheet').hidden = byId('download-sheet').hidden = true;
+};
+function prepareSheetFromChat(prompt) {
+  byId('sheet-days').value = prompt.match(/\b(\d+)\s+days?\b/i)?.[1] || 7;
+  byId('sheet-slots').value = prompt.match(/\b(\d+)\s+(?:rows?|lines?|slots?)\b/i)?.[1] || 4;
+  const explicit = prompt.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
+  const named = prompt.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/i);
+  const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  sheetStart.value = explicit || (named
+    ? londonDay().slice(0,4)+'-'+String(months.indexOf(named[2].toLowerCase())+1).padStart(2,'0')+'-'+named[1].padStart(2,'0')
+    : londonDay(/\btoday\b/i.test(prompt) ? 0 : 1));
+  return showSheetPreview() ? byId('sheet-preview').textContent+' Select Create Google Sheet when ready.' : 'Check the rota dates and row counts in the spreadsheet form.';
+}
+byId('create-sheet').onclick = async event => {
+  if (!preview) return;
+  const button = event.currentTarget;
+  const status = byId('sheet-status');
+  const {title,rows} = preview;
+  button.disabled = true;
+  try {
+    const token = await requestGoogle(scopes.sheets);
+    const result = await googleRequest('https://sheets.googleapis.com/v4/spreadsheets',token,{
+      properties:{title,locale:'en_GB',timeZone:'Europe/London'},
+      sheets:[{properties:{title:'Rota',gridProperties:{columnCount:3,rowCount:rows.length,frozenRowCount:1}},
+        data:[{rowData:rows.map(row => ({values:row.map(stringValue => ({userEnteredValue:{stringValue}}))}))}]}]
+    });
+    const link = document.createElement('a');
+    link.href = 'https://docs.google.com/spreadsheets/d/'+encodeURIComponent(result.spreadsheetId)+'/edit';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Open '+title;
+    status.replaceChildren(link);
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+byId('download-sheet').onclick = () => {
+  if (!preview) return;
+  const url = URL.createObjectURL(new Blob([preview.rows.map(row=>row.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'rota.csv';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+</script>
+</body>
+</html>
+
+
