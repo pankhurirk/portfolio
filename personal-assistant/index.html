@@ -2,6 +2,7 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<meta name="assistant-answer-endpoint" content="">
 <!-- Set this public OAuth web client ID once for the website. -->
 <meta name="google-oauth-client-id" content="1014671456077-2vrul7qqi1p96o4l1mqh331oo0pgnc4c.apps.googleusercontent.com">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -237,7 +238,7 @@ function respond(prompt) {
     saveTasks();
     return 'Added “' + title + '”' + (date ? ' for ' + formatDay(date) : '') + ' to your tasks.';
   }
-  if (/\b(agenda|tasks|plan my day)\b/i.test(prompt)) {
+  if (/^(?:(?:show|list|view)(?: me)?\s+)?(?:(?:my|today[’\x27]s|tomorrow[’\x27]s)\s+)?(?:agenda|tasks|plan my day)[?.!]*$/i.test(prompt)) {
     const open = tasks.filter(task => !task.done).sort((a,b) => (a.date || '9999').localeCompare(b.date || '9999'));
     const day = londonDay(/\btomorrow\b/i.test(prompt) ? 1 : 0);
     const appointments = sortedEvents().filter(event => event.date === day);
@@ -247,17 +248,69 @@ function respond(prompt) {
     const taskSummary = open.length ? 'Your open tasks\n\n' + open.map(task => '• ' + task.title + (task.date ? ' · ' + formatDay(task.date) : '')).join('\n') : 'You have no open tasks. Try “add call the garage tomorrow”.';
     return /\bagenda\b|plan my day/i.test(prompt) ? summary + googleAgenda(day) + '\n\n' + taskSummary : taskSummary;
   }
-  return 'Try “show my agenda”, “add” followed by a task, or “draft email”.';
+  return null;
+}
+let answering = false;
+async function answerQuestion(question) {
+  const endpoint = document.querySelector('meta[name="assistant-answer-endpoint"]').content.trim();
+  if (!endpoint) {
+    message('Web search is not connected yet, so I can’t verify an answer.');
+    return;
+  }
+  if (answering) {
+    message('One question at a time. Please resend this after the current answer finishes.');
+    return;
+  }
+  answering = true;
+  message('Checking sources…');
+  const chat = byId('chat');
+  const bubble = chat.lastElementChild;
+  try {
+    const token = await authorisedToken(scopes.read);
+    const response = await fetch(endpoint,{
+      method:'POST',
+      headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({question}),
+      signal:AbortSignal.timeout(45000)
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Web search is temporarily unavailable.');
+    bubble.replaceChildren();
+    let offset = 0;
+    const citations = [...result.citations].sort((a,b)=>a.end-b.end);
+    for (const [index,citation] of citations.entries()) {
+      const url = new URL(citation.url);
+      if (!['https:','http:'].includes(url.protocol)) continue;
+      bubble.append(document.createTextNode(result.text.slice(offset,citation.end)+' '));
+      const link = document.createElement('a');
+      link.href = url.href;
+      link.textContent = '['+(index+1)+']';
+      link.title = citation.title;
+      link.setAttribute('aria-label',citation.title);
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      bubble.append(link);
+      offset = citation.end;
+    }
+    bubble.append(document.createTextNode(result.text.slice(offset)));
+  } catch (error) {
+    bubble.textContent = error.name === 'TimeoutError' ? 'The search took too long. Please try again.' : error.message;
+  } finally {
+    answering = false;
+    chat.scrollTop = chat.scrollHeight;
+  }
 }
 function submit(value) {
   const prompt = value.trim();
   if (!prompt) return;
   message(prompt,'user');
-  message(respond(prompt));
+  const answer = respond(prompt);
+  if (answer !== null) message(answer);
+  else void answerQuestion(prompt);
 }
 byId('date').textContent = dayFormat.format(new Date());
 renderTasks();
-message('I can show your task list, capture a task, draft an email, or start a Google Doc or spreadsheet.');
+message('I can show your task list, capture a task, draft an email, start a Google file, or ask a general question.');
 byId('form').addEventListener('submit',event => {
   event.preventDefault();
   submit(byId('prompt').value);
