@@ -39,6 +39,7 @@ export default {
         headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
         body:JSON.stringify({
           model:env.OPENAI_MODEL || 'gpt-5-mini',
+          ...((!env.OPENAI_MODEL || env.OPENAI_MODEL === 'gpt-5-mini') ? {reasoning:{effort:'low'}} : {}),
           store:false,
           tools:[{type:'web_search'}],
           tool_choice:{type:'web_search'},
