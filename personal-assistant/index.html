@@ -2,6 +2,8 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
+<!-- Set this public OAuth web client ID once for the website. -->
+<meta name="google-oauth-client-id" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Personal Assistant</title>
 <meta name="description" content="A personal workspace for planning your day, keeping track of tasks and drafting emails.">
@@ -12,7 +14,7 @@
 </style>
 </head>
 <body>
-<main class="main" id="login"><h1>Personal Assistant</h1><p>Sign in with Google to open your workspace and allow read access to your primary calendar.</p><div class="panel"><button id="signin" type="button">Sign in with Google</button><p id="login-status" role="status"></p><details><summary>Google connection setup</summary><label>Google OAuth web client ID <input id="client-id" placeholder="….apps.googleusercontent.com"></label><p class="note">Use a web client authorised for https://www.pankhuriverma.com with Calendar, Sheets and Docs APIs enabled. Your Google account must be permitted by its consent configuration.</p></details></div></main><div class="shell" id="workspace" hidden>
+<main class="main" id="login"><h1>Personal Assistant</h1><p>Sign in with Google to open your workspace and allow read access to your primary calendar.</p><div class="panel"><button id="signin" type="button">Sign in with Google</button><p id="login-status" role="status"></p></div></main><div class="shell" id="workspace" hidden>
 <aside>
 <div class="brand"><span aria-hidden="true">✦</span>Personal Assistant</div>
 <h2>Your tasks</h2>
@@ -282,25 +284,20 @@ const scopes = {
   write:'https://www.googleapis.com/auth/calendar.events',
   sheets:'https://www.googleapis.com/auth/drive.file'
 };
-const oauthInput = byId('client-id');
-try { oauthInput.value = localStorage.getItem('pa-google-client-id') || ''; } catch {}
-oauthInput.oninput = () => {
-  try { localStorage.setItem('pa-google-client-id',oauthInput.value.trim()); } catch {}
-  readToken = null;
-  calendarRead = null;
-  byId('google-events').replaceChildren();
-};
+const googleClientId = document.querySelector('meta[name="google-oauth-client-id"]').content.trim();
+const signInButton = byId('signin');
+if (!googleClientId.endsWith('.apps.googleusercontent.com')) {
+  signInButton.disabled = true;
+  byId('login-status').textContent = 'Google sign-in is currently unavailable.';
+}
 let account;
 let readToken;
 const identityScopes = 'openid profile email';
 const userInfo = 'https://openidconnect.googleapis.com/v1/userinfo';
 function requestGoogle(scope) {
   return new Promise((resolve,reject) => {
-    const clientId = oauthInput.value.trim();
-    if (!clientId.endsWith('.apps.googleusercontent.com')) {
-      oauthInput.closest('details').open = true;
-      oauthInput.focus();
-      reject(new Error('Enter your Google OAuth web client ID in connection setup.'));
+    if (signInButton.disabled && !googleClientId.endsWith('.apps.googleusercontent.com')) {
+      reject(new Error('Google sign-in is currently unavailable.'));
       return;
     }
     if (!window.google?.accounts?.oauth2) {
@@ -309,7 +306,7 @@ function requestGoogle(scope) {
     }
     const oauth = google.accounts.oauth2;
     oauth.initTokenClient({
-      client_id:clientId,scope:identityScopes+" "+scope,include_granted_scopes:false,login_hint:account?.email,
+      client_id:googleClientId,scope:identityScopes+" "+scope,include_granted_scopes:false,login_hint:account?.email,
       callback:response => {
         if (response.error || !response.access_token || !oauth.hasGrantedAllScopes(response,scope)) {
           reject(new Error('Google authorisation did not grant the requested access.'));
