@@ -60,7 +60,7 @@ export default {
 
 
 async function todayForecast(question) {
-  const match = question.trim().match(/^(?:(?:what(?:'s| is) (?:the )?|how(?:'s| is) (?:the )?|show me (?:the )?))?(?:weather|forecast)\s+(?:in|for)\s+(.+?)\s+today[?.!]*$/i);
+  const match = question.trim().match(/^(?:(?:what(?:'s| is) (?:the )?|how(?:'s| is) (?:the )?|show me (?:the )?))?(?:weather|forecast)\s+(?:in|for)\s+(.+?)\s+today\s*[?.!]*$/i);
   if (!match) return null;
   const place = match[1].match(/^([\p{L}\s'-]+?)(?:,?\s+(?:UK|United Kingdom|England))?$/iu);
   if (!place) return null;
