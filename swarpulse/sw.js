@@ -1,4 +1,4 @@
-const BUILD = "github-pages-v1";
+const BUILD = "github-pages-v2";
 const SHELL = ["app.webmanifest","assets/geist-cyrillic-wght-normal-CHSlOQsW.woff2","assets/geist-latin-ext-wght-normal-DMtmJ5ZE.woff2","assets/geist-latin-wght-normal-Dm3htQBi.woff2","assets/index-C-5I-q1z.js","assets/index-DqFPYyM4.css","audio/percussion/manifest.json","audio/tanpura/manifest.json","favicon.svg","icon-192.png","icon-512.png","icons.svg","index.html"];
 const scope = new URL(self.registration.scope);
 const shellCache = "swarpulse-shell:" + scope.pathname + ":" + BUILD;
@@ -7,7 +7,7 @@ const absolute = path => new URL(path, scope).href;
 const shellUrls = new Set(SHELL.map(absolute));
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(shellCache).then(cache => cache.addAll([...shellUrls])));
+  event.waitUntil(caches.open(shellCache).then(cache => cache.addAll([...shellUrls])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
